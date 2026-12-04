@@ -55,16 +55,22 @@ def test_render_aligns_columns():
 
 
 def test_port_validation():
-    assert valid_port("443") == 443
-    for value in ("0", "65536", "abc", "-1", "8080; rm -rf /"):
+    assert valid_port("443") == "443"
+    assert valid_port("3000-3010") == "3000-3010"
+    assert valid_port("1-65535") == "1-65535"
+    assert valid_port("8080-8080") == "8080-8080"
+    for value in ("0", "65536", "abc", "-1", "8080; rm -rf /", "3010-3000", "0-10", "1-65536"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            valid_port(value)
+    for value in ("3000-", "3000-3010-3020", "3000:3010", "3000,3001", "-"):
         with pytest.raises(argparse.ArgumentTypeError):
             valid_port(value)
 
 
 def test_lsof_command():
-    assert lsof_command("lsof", 8080) == ["lsof", "-nP", "-iTCP:8080", "-sTCP:LISTEN", "-FpcLPn"]
+    assert lsof_command("lsof", "8080") == ["lsof", "-nP", "-iTCP:8080", "-sTCP:LISTEN", "-FpcLPn"]
     assert lsof_command("lsof", None)[2] == "-iTCP"
-    assert lsof_command("lsof", 5353, udp=True) == ["lsof", "-nP", "-iUDP:5353", "-FpcLPn"]
+    assert lsof_command("lsof", "5353", udp=True) == ["lsof", "-nP", "-iUDP:5353", "-FpcLPn"]
     assert lsof_command("lsof", None, udp=True) == ["lsof", "-nP", "-iUDP", "-FpcLPn"]
 
 
@@ -200,3 +206,22 @@ def test_main_json_leaves_out_udp_client_sockets(fake_lsof, capsys):
     fake_lsof(UDP_SAMPLE)
     assert main(["--json", "--udp", "5353"]) == 0
     assert [item["command"] for item in json.loads(capsys.readouterr().out)] == ["mDNSResponder"]
+
+
+def test_main_accepts_a_port_range(fake_lsof, lsof_args, capsys):
+    fake_lsof(SAMPLE)
+    assert main(["3000-3010"]) == 0
+    assert lsof_args() == ["-nP", "-iTCP:3000-3010", "-sTCP:LISTEN", "-FpcLPn"]
+    assert "node" in capsys.readouterr().out
+    fake_lsof(code=1)
+    assert main(["--udp", "5350-5360"]) == 1
+    assert lsof_args() == ["-nP", "-iUDP:5350-5360", "-FpcLPn"]
+    assert "Nothing is listening on UDP ports 5350-5360" in capsys.readouterr().out
+
+
+def test_main_refuses_a_reversed_range_without_running_lsof(fake_lsof, tmp_path):
+    fake_lsof(SAMPLE)
+    with pytest.raises(SystemExit) as exc:
+        main(["3010-3000"])
+    assert exc.value.code == 2
+    assert not (tmp_path / "args").exists()

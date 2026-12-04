@@ -19,14 +19,19 @@ class Listener:
     address: str
 
 
-def valid_port(value: str) -> int:
+def valid_port(value: str) -> str:
+    """A port, or a range such as 3000-3010, in the form lsof expects."""
+    first, dash, last = value.partition("-")
     try:
-        port = int(value)
+        low, high = int(first), int(last if dash else first)
     except ValueError as exc:
-        raise argparse.ArgumentTypeError("port must be an integer") from exc
-    if not 1 <= port <= 65535:
-        raise argparse.ArgumentTypeError("port must be between 1 and 65535")
-    return port
+        raise argparse.ArgumentTypeError(
+            "port must be an integer or a range such as 3000-3010"
+        ) from exc
+    # lsof rejects a reversed range with the same exit status as "nothing found".
+    if not 1 <= low <= high <= 65535:
+        raise argparse.ArgumentTypeError("ports must be between 1 and 65535, lowest first")
+    return f"{low}-{high}" if dash else str(low)
 
 
 def find_lsof() -> str | None:
@@ -35,7 +40,7 @@ def find_lsof() -> str | None:
     return shutil.which("lsof", path=os.pathsep.join(e for e in entries if os.path.isabs(e)))
 
 
-def lsof_command(lsof: str, port: int | None, udp: bool = False) -> list[str]:
+def lsof_command(lsof: str, port: str | None, udp: bool = False) -> list[str]:
     # -n/-P skip DNS and service-name lookups; -F prints one field per line for parsing.
     protocol = "UDP" if udp else "TCP"
     selector = f"-i{protocol}:{port}" if port else f"-i{protocol}"
@@ -95,7 +100,9 @@ def main(argv: list[str] | None = None) -> int:
         description="Show processes listening on local ports. Nothing is stopped or changed.",
         epilog="Exit status: 0 if a listener was found, 1 if none, 2 on errors.",
     )
-    parser.add_argument("port", nargs="?", type=valid_port, help="only show this port")
+    parser.add_argument(
+        "port", nargs="?", type=valid_port, help="only show this port or range, such as 3000-3010"
+    )
     parser.add_argument(
         "--udp", action="store_true", help="show bound UDP sockets instead of TCP listeners"
     )
@@ -129,7 +136,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if listeners else 1
     if not listeners:
         protocol = "UDP" if args.udp else "TCP"
-        where = f"{protocol} port {args.port}" if args.port else f"any {protocol} port"
+        if args.port:
+            where = f"{protocol} {'ports' if '-' in args.port else 'port'} {args.port}"
+        else:
+            where = f"any {protocol} port"
         print(f"Nothing is listening on {where} (processes of other users need sudo to show).")
         return 1
     print(render(listeners))

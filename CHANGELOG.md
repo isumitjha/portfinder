@@ -8,6 +8,7 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 - `--udp` shows processes bound to UDP ports; sockets that only talk to that port are left out.
 - `--json` prints the listeners as a JSON array for scripts.
+- A port range such as `3000-3010` shows every listener in it.
 
 ## [0.1.0]
 

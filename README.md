@@ -22,6 +22,7 @@ postgres  812  alice  TCP    127.0.0.1:5432
 postgres  812  alice  TCP    [::1]:5432
 
 $ portfinder          # every TCP listener
+$ portfinder 3000-3010   # every listener on ports 3000 to 3010
 $ portfinder --udp 5353   # processes bound to a UDP port, e.g. mDNS
 $ portfinder 3000 > /dev/null && echo "3000 is taken"
 ```
@@ -30,7 +31,7 @@ $ portfinder 3000 > /dev/null && echo "3000 is taken"
 | --------- | ------- |
 | 0 | At least one listener found |
 | 1 | Nothing is listening |
-| 2 | Invalid port, or `lsof` is missing or failed |
+| 2 | Invalid port or range, or `lsof` is missing or failed |
 
 Without `sudo`, the operating system only shows your own processes. If a port is busy but `portfinder` finds nothing, run `sudo portfinder <port>`.
 
@@ -61,7 +62,7 @@ $ portfinder --json 3000 | jq -r '.[] | "\(.pid) \(.command)"'
 
 ## How it works
 
-`portfinder` runs `lsof -nP -iTCP[:port] -sTCP:LISTEN -FpcLPn` with a fixed argument list (no shell) and parses lsof's field output rather than its column layout, which varies between versions. Because it is often run with `sudo`, it only uses an `lsof` from an absolute `PATH` directory. With `--udp` it asks for `-iUDP[:port]` instead; UDP has no listen state, and lsof also matches sockets that merely talk *to* that port, so connected sockets (`local->remote`) are dropped and only bound ones are shown. `-n` and `-P` skip DNS and service-name lookups, so it stays fast and makes no network requests. The port is validated as an integer from 1 to 65535 before anything runs.
+`portfinder` runs `lsof -nP -iTCP[:port or range] -sTCP:LISTEN -FpcLPn` with a fixed argument list (no shell) and parses lsof's field output rather than its column layout, which varies between versions. Because it is often run with `sudo`, it only uses an `lsof` from an absolute `PATH` directory. With `--udp` it asks for `-iUDP[:port]` instead; UDP has no listen state, and lsof also matches sockets that merely talk *to* that port, so connected sockets (`local->remote`) are dropped and only bound ones are shown. `-n` and `-P` skip DNS and service-name lookups, so it stays fast and makes no network requests. Ports are validated as integers from 1 to 65535, and a range must run from low to high, before anything runs.
 
 ## Development
 
@@ -72,10 +73,6 @@ uv run pytest
 ```
 
 Tests use a stand-in `lsof`, so they run anywhere. See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
-
-## Roadmap
-
-- Port ranges, such as `3000-3010`
 
 ## License
 
