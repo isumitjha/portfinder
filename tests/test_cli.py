@@ -1,4 +1,5 @@
 import argparse
+import json
 
 import pytest
 
@@ -163,3 +164,39 @@ def test_main_udp_reports_nothing_bound(fake_lsof, capsys):
     fake_lsof("p902\ncbrowser\nLalice\nf40\nPUDP\nn10.0.0.5:51234->1.1.1.1:53\n")
     assert main(["--udp", "53"]) == 1
     assert "Nothing is listening on UDP port 53" in capsys.readouterr().out
+
+
+def test_main_json_lists_every_listener(fake_lsof, lsof_args, capsys):
+    fake_lsof(SAMPLE)
+    assert main(["--json", "5432"]) == 0
+    assert lsof_args() == ["-nP", "-iTCP:5432", "-sTCP:LISTEN", "-FpcLPn"]
+    assert json.loads(capsys.readouterr().out) == [
+        {
+            "command": "postgres",
+            "pid": 812,
+            "user": "alice",
+            "protocol": "TCP",
+            "address": "127.0.0.1:5432",
+        },
+        {
+            "command": "postgres",
+            "pid": 812,
+            "user": "alice",
+            "protocol": "TCP",
+            "address": "[::1]:5432",
+        },
+        {"command": "node", "pid": 4410, "user": "alice", "protocol": "TCP", "address": "*:3000"},
+        {"command": "node", "pid": 4411, "user": "alice", "protocol": "TCP", "address": "*:3000"},
+    ]
+
+
+def test_main_json_prints_an_empty_list_when_nothing_listens(fake_lsof, capsys):
+    fake_lsof(code=1)
+    assert main(["--json", "8080"]) == 1
+    assert json.loads(capsys.readouterr().out) == []
+
+
+def test_main_json_leaves_out_udp_client_sockets(fake_lsof, capsys):
+    fake_lsof(UDP_SAMPLE)
+    assert main(["--json", "--udp", "5353"]) == 0
+    assert [item["command"] for item in json.loads(capsys.readouterr().out)] == ["mDNSResponder"]

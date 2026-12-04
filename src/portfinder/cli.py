@@ -1,11 +1,12 @@
 """Show which processes are listening on local ports. Read-only: nothing is stopped."""
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from importlib.metadata import version
 
 
@@ -98,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--udp", action="store_true", help="show bound UDP sockets instead of TCP listeners"
     )
+    parser.add_argument("--json", action="store_true", help="print the listeners as JSON")
     parser.add_argument("--version", action="version", version=version("isumitjha-portfinder"))
     args = parser.parse_args(argv)
     if not (lsof := find_lsof()):
@@ -122,6 +124,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.udp:
         # -iUDP:N also matches sockets talking *to* port N (e.g. every DNS client for 53).
         listeners = [item for item in listeners if "->" not in item.address]
+    if args.json:
+        print(json.dumps([asdict(item) for item in listeners], indent=2))
+        return 0 if listeners else 1
     if not listeners:
         protocol = "UDP" if args.udp else "TCP"
         where = f"{protocol} port {args.port}" if args.port else f"any {protocol} port"
