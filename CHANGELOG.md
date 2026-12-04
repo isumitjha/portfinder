@@ -7,6 +7,7 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 ### Added
 
 - `--udp` shows processes bound to UDP ports; sockets that only talk to that port are left out.
+- `--json` prints the listeners as a JSON array for scripts.
 
 ## [0.1.0]
 

@@ -34,6 +34,31 @@ $ portfinder 3000 > /dev/null && echo "3000 is taken"
 
 Without `sudo`, the operating system only shows your own processes. If a port is busy but `portfinder` finds nothing, run `sudo portfinder <port>`.
 
+### JSON output
+
+For scripts, `--json` prints the listeners as a JSON array with the keys `command`, `pid`, `user`, `protocol` and `address`. When nothing is listening it prints `[]`. Exit codes are the same as for the table.
+
+```console
+$ portfinder --json 5432
+[
+  {
+    "command": "postgres",
+    "pid": 812,
+    "user": "alice",
+    "protocol": "TCP",
+    "address": "127.0.0.1:5432"
+  },
+  {
+    "command": "postgres",
+    "pid": 812,
+    "user": "alice",
+    "protocol": "TCP",
+    "address": "[::1]:5432"
+  }
+]
+$ portfinder --json 3000 | jq -r '.[] | "\(.pid) \(.command)"'
+```
+
 ## How it works
 
 `portfinder` runs `lsof -nP -iTCP[:port] -sTCP:LISTEN -FpcLPn` with a fixed argument list (no shell) and parses lsof's field output rather than its column layout, which varies between versions. Because it is often run with `sudo`, it only uses an `lsof` from an absolute `PATH` directory. With `--udp` it asks for `-iUDP[:port]` instead; UDP has no listen state, and lsof also matches sockets that merely talk *to* that port, so connected sockets (`local->remote`) are dropped and only bound ones are shown. `-n` and `-P` skip DNS and service-name lookups, so it stays fast and makes no network requests. The port is validated as an integer from 1 to 65535 before anything runs.
@@ -50,7 +75,6 @@ Tests use a stand-in `lsof`, so they run anywhere. See [CONTRIBUTING.md](CONTRIB
 
 ## Roadmap
 
-- JSON output
 - Port ranges, such as `3000-3010`
 
 ## License
