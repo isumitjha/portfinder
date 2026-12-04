@@ -22,6 +22,7 @@ postgres  812  alice  TCP    127.0.0.1:5432
 postgres  812  alice  TCP    [::1]:5432
 
 $ portfinder          # every TCP listener
+$ portfinder --udp 5353   # processes bound to a UDP port, e.g. mDNS
 $ portfinder 3000 > /dev/null && echo "3000 is taken"
 ```
 
@@ -35,7 +36,7 @@ Without `sudo`, the operating system only shows your own processes. If a port is
 
 ## How it works
 
-`portfinder` runs `lsof -nP -iTCP[:port] -sTCP:LISTEN -FpcLPn` with a fixed argument list (no shell) and parses lsof's field output rather than its column layout, which varies between versions. Because it is often run with `sudo`, it only uses an `lsof` from an absolute `PATH` directory. `-n` and `-P` skip DNS and service-name lookups, so it stays fast and makes no network requests. The port is validated as an integer from 1 to 65535 before anything runs.
+`portfinder` runs `lsof -nP -iTCP[:port] -sTCP:LISTEN -FpcLPn` with a fixed argument list (no shell) and parses lsof's field output rather than its column layout, which varies between versions. Because it is often run with `sudo`, it only uses an `lsof` from an absolute `PATH` directory. With `--udp` it asks for `-iUDP[:port]` instead; UDP has no listen state, and lsof also matches sockets that merely talk *to* that port, so connected sockets (`local->remote`) are dropped and only bound ones are shown. `-n` and `-P` skip DNS and service-name lookups, so it stays fast and makes no network requests. The port is validated as an integer from 1 to 65535 before anything runs.
 
 ## Development
 
@@ -49,7 +50,6 @@ Tests use a stand-in `lsof`, so they run anywhere. See [CONTRIBUTING.md](CONTRIB
 
 ## Roadmap
 
-- UDP sockets
 - JSON output
 - Port ranges, such as `3000-3010`
 

@@ -63,6 +63,8 @@ def test_port_validation():
 def test_lsof_command():
     assert lsof_command("lsof", 8080) == ["lsof", "-nP", "-iTCP:8080", "-sTCP:LISTEN", "-FpcLPn"]
     assert lsof_command("lsof", None)[2] == "-iTCP"
+    assert lsof_command("lsof", 5353, udp=True) == ["lsof", "-nP", "-iUDP:5353", "-FpcLPn"]
+    assert lsof_command("lsof", None, udp=True) == ["lsof", "-nP", "-iUDP", "-FpcLPn"]
 
 
 @pytest.fixture
@@ -130,3 +132,34 @@ def test_main_fails_without_lsof(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as exc:
         main([])
     assert exc.value.code == 2
+
+
+UDP_SAMPLE = """p301
+cmDNSResponder
+L_mdnsresponder
+f6
+PUDP
+n*:5353
+p902
+cbrowser
+Lalice
+f40
+PUDP
+n10.0.0.5:51234->224.0.0.251:5353
+"""
+
+
+def test_main_udp_lists_bound_sockets_only(fake_lsof, lsof_args, capsys):
+    fake_lsof(UDP_SAMPLE)
+    assert main(["--udp", "5353"]) == 0
+    assert lsof_args() == ["-nP", "-iUDP:5353", "-FpcLPn"]
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split() for line in lines[1:]] == [
+        ["mDNSResponder", "301", "_mdnsresponder", "UDP", "*:5353"]
+    ]
+
+
+def test_main_udp_reports_nothing_bound(fake_lsof, capsys):
+    fake_lsof("p902\ncbrowser\nLalice\nf40\nPUDP\nn10.0.0.5:51234->1.1.1.1:53\n")
+    assert main(["--udp", "53"]) == 1
+    assert "Nothing is listening on UDP port 53" in capsys.readouterr().out
