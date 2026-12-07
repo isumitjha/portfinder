@@ -4,6 +4,8 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.2.0]
+
 ### Added
 
 - `--udp` shows processes bound to UDP ports; sockets that only talk to that port are left out.
